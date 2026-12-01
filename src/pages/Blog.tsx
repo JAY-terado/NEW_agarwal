@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import { useBlogContext } from '../context/BlogContext';
-import { resolveFileUrl } from '../_api/fileUpload';
 import blogGreen from '../assets/blog-green-sustainable-homes-virar.webp';
 
 export default function Blog() {
@@ -49,7 +48,7 @@ export default function Blog() {
           ) : (
             <div className="blog-grid">
               {blogs.map((post) => {
-                const blogImg = resolveFileUrl(post.image) || blogGreen;
+                const blogImg = post.image || blogGreen;
                 return (
                   <article key={post.id} className="bcard">
                     <Link to={`/blogs/${post.id}`} className="bcard-media block">
