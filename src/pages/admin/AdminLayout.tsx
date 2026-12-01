@@ -31,7 +31,7 @@ export default function AdminLayout() {
   };
 
   const menu = [
-    { name: 'Dashboard', path: '/admin', icon: <Home className="w-5 h-5" /> },
+    { name: 'Blogs', path: '/admin', icon: <Home className="w-5 h-5" /> },
     { name: 'Newsletters', path: '/admin/newsletters', icon: <Mail className="w-5 h-5" /> },
     { name: 'Subscribers', path: '/admin/subscribers', icon: <Users className="w-5 h-5" /> },
     // { name: 'All Blogs', path: '/admin/blogs', icon: <FileText className="w-5 h-5" /> },

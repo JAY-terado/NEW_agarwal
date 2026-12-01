@@ -70,10 +70,13 @@ export const resolveFileUrl = (
     if (fileURL.startsWith("http://") || fileURL.startsWith("https://")) {
         try {
             const parsedUrl = new URL(fileURL);
-            // If the host in fileURL is localhost or 127.0.0.1, but baseURL points elsewhere
+            // Rewrite localhost, 127.0.0.1, or any stored /uploads/ or /v1/files/ origin to current baseURL
             if (
                 baseURL &&
-                (parsedUrl.hostname === "localhost" || parsedUrl.hostname === "127.0.0.1")
+                (parsedUrl.hostname === "localhost" ||
+                    parsedUrl.hostname === "127.0.0.1" ||
+                    parsedUrl.pathname.startsWith("/uploads/") ||
+                    parsedUrl.pathname.startsWith("/v1/files/"))
             ) {
                 const parsedBase = new URL(baseURL);
                 if (parsedBase.host !== parsedUrl.host) {

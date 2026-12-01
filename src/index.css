@@ -566,6 +566,10 @@ input[type="radio"] {
   pointer-events: none;
   user-select: none;
   z-index: 10;
+  white-space: nowrap;
+  max-width: calc(100% - 28px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bpost-body {
@@ -582,6 +586,7 @@ input[type="radio"] {
   color: var(--color-taupe);
   font-weight: 600;
   margin-bottom: 8px;
+  white-space: nowrap;
 }
 
 .bpost-body h3 {
@@ -929,6 +934,10 @@ input[type="radio"] {
   pointer-events: none;
   user-select: none;
   z-index: 10;
+  white-space: nowrap;
+  max-width: calc(100% - 28px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .story-badge b {
@@ -1196,6 +1205,10 @@ input[type="radio"] {
   pointer-events: none;
   user-select: none;
   z-index: 10;
+  white-space: nowrap;
+  max-width: calc(100% - 28px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pbody {
@@ -1936,8 +1949,10 @@ input[type="radio"] {
 
 .bmeta {
   display: flex;
+  flex-wrap: nowrap;
   gap: 10px;
   align-items: center;
+  min-width: 0;
   font-size: .66rem;
   letter-spacing: .14em;
   text-transform: uppercase;
@@ -1946,9 +1961,18 @@ input[type="radio"] {
   margin-bottom: 12px;
 }
 
+.bmeta > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .bmeta .date {
   color: var(--taupe);
   letter-spacing: .06em;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .bmeta .dot {
@@ -1956,6 +1980,7 @@ input[type="radio"] {
   height: 4px;
   border-radius: 50%;
   background: var(--taupe);
+  flex-shrink: 0;
 }
 
 .bcard h3 {
