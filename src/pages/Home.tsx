@@ -557,7 +557,7 @@ export default function Home() {
 
             {/* SEO Heading */}
             <h2 className="sr-only">
-              Vasai-Virar Real Estate Developers and Builders
+              Agarwal Builders &amp; Agarwal Realties — RERA Registered Flats, Residential Projects &amp; Townships in Virar and Vasai
             </h2>
 
             <h2 className="serif">
@@ -647,7 +647,7 @@ export default function Home() {
             </div> */}
             <span className="eyebrow" style={{ position: 'relative', zIndex: 1 }}>Ongoing Projects</span>
             <h2 className="serif" style={{ position: 'relative', zIndex: 1 }}>Ongoing Residential Projects in <em>Vasai, Virar & Mumbai</em></h2>
-            <p style={{ position: 'relative', zIndex: 1 }}>Explore our premium collection of residential projects offering luxury apartments and affordable homes across Virar and Vasai.</p>
+            <p style={{ position: 'relative', zIndex: 1 }}>Explore RERA-registered ready possession and new residential projects offering affordable flats and 1, 2, 3 &amp; 4 BHK homes in Virar and Vasai.</p>
           </div>
 
           <div className="pgrid">
@@ -1210,6 +1210,12 @@ export default function Home() {
           </div>
         </div>
       </section> */}
+
+      <div style={{ background: 'var(--color-paper)' }}>
+        <div className="wrap-widescreen">
+          <div style={{ height: '1px', background: 'var(--color-line)' }} />
+        </div>
+      </div>
 
       <section className="contact" id="contact" style={{ padding: 'clamp(80px, 13vh, 150px) 0', background: 'var(--color-paper)' }}>
         <div className="wrap-widescreen contact-grid">

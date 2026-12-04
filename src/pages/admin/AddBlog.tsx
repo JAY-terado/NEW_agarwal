@@ -391,7 +391,7 @@ export default function AddBlog() {
               </h1>
 
               <div className="flex flex-wrap gap-3 items-center text-[10px] uppercase tracking-wider text-ink-soft font-semibold border-y border-line py-3 mb-6">
-                <span>By <span className="text-ink font-bold border-b border-ink">Editorial Team</span></span>
+                <span>By <span className="text-ink font-bold border-b border-ink">Agarwal Group</span></span>
                 <span className="w-1 h-1 rounded-full bg-line"></span>
                 <span>Published {new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</span>
               </div>

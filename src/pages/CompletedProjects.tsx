@@ -146,7 +146,7 @@ export default function CompletedProjects() {
             </div>
           ))}
         </div>
-        <p className="text-[10px] md:text-xs text-ink/50 mt-10 text-right md:whitespace-nowrap">*Images shown are computer-generated artist impressions for representational purposes only.</p>
+        <p className="text-[10px] md:text-xs text-ink/50 mt-10 text-right md:whitespace-nowrap">*Certain images are artist’s impressions or AI-generated visuals, intended for illustrative purposes only. Actual infrastructure, interiors and finishes may vary.</p>
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 const title = 'Completed Real Estate Projects | Agarwal Group';
-const description = 'Explore completed Agarwal Group projects in Mumbai, Vasai and Virar. Browse project images, names and localities.';
+const description = 'Explore completed residential projects and townships by Agarwal Group (Agarwal Builders) in Virar, Vasai and Mumbai.';
 const canonical = 'https://www.agarwalgroup.in/completed-projects';
 const fields: [string, string | null, string][] = [
   ['title', null, title],

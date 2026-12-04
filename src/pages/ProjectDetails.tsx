@@ -1183,6 +1183,12 @@ export default function ProjectDetails() {
                 );
               })}
             </div>
+
+            {project.slug === 'infinity' && (
+              <p className="mt-10 pb-8 text-center text-[11px] sm:text-xs text-ink-soft/80 leading-relaxed lg:whitespace-nowrap">
+                Project is Mortgaged with and Funded by Bajaj Housing Finance Limited. No objection certificate/ permission to mortgage from Bajaj Housing Finance Limited will be provided for sale of flats
+              </p>
+            )}
           </div>
         </section>
       )}
@@ -1232,7 +1238,17 @@ export default function ProjectDetails() {
                 return (
                   <article key={proj.slug} className="pcard w-full">
                     <div className="pcard-media">
-                      <img src={imageSrc} alt={projectName} />
+                      <img
+                        src={imageSrc}
+                        alt={projectName}
+                        className={
+                          proj.slug === 'skyrise'
+                            ? 'pcard-img-skyrise'
+                            : proj.slug === 'sky-heights'
+                              ? 'pcard-img-sky-heights'
+                              : undefined
+                        }
+                      />
                     </div>
                     <div className="pbody">
                       <h3>{projectName}</h3>

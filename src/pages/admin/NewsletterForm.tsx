@@ -154,7 +154,6 @@ export default function NewsletterForm() {
           </tr>
           <tr>
             <td class="pad" style="padding:28px 36px 22px;">
-              <p style="margin:0 0 8px;color:#785D20;font:bold 11px/17px Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;">PROPERTY JOURNAL</p>
               <h1 class="title" style="margin:0;color:#1E1F1A;font:normal 44px/48px Georgia,serif;overflow-wrap:anywhere;">${esc(title || 'Newsletter Title')}</h1>
             </td>
           </tr>
