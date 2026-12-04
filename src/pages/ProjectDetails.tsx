@@ -1162,7 +1162,7 @@ export default function ProjectDetails() {
 
       {/* WHY CHOOSE US */}
       {project.whyChoseUs && project.whyChoseUs.length > 0 && (
-        <section id="highlights" className="section pt-24 pb-0 bg-paper border-t border-line-light">
+        <section id="highlights" className="section pt-24 bg-paper border-t border-line-light" style={{ paddingBottom: '24px' }}>
           <div className="wrap-widescreen">
             <div className="section-head mb-16 text-center max-w-2xl mx-auto">
               <span className="eyebrow">Highlights</span>
@@ -1185,7 +1185,7 @@ export default function ProjectDetails() {
             </div>
 
             {project.slug === 'infinity' && (
-              <p className="mt-10 pb-8 text-center text-[11px] sm:text-xs text-ink-soft/80 leading-relaxed lg:whitespace-nowrap">
+              <p className="mt-14 text-center text-[11px] sm:text-xs text-ink-soft/80 leading-relaxed lg:whitespace-nowrap">
                 Project is Mortgaged with and Funded by Bajaj Housing Finance Limited. No objection certificate/ permission to mortgage from Bajaj Housing Finance Limited will be provided for sale of flats
               </p>
             )}

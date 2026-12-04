@@ -15,7 +15,9 @@ export interface NewsletterItem {
     imageRedirectUrl?: string;
     description: string;
     htmlContent?: string;
+    footerContactField?: string | null;
     status: number;
+    publishedAt?: string;
     createdBy?: number;
     createdAt: string;
     updatedAt?: string;
@@ -29,6 +31,8 @@ export interface CreateNewsletterPayload {
     imageRedirectUrl?: string;
     description: string;
     htmlContent?: string;
+    footerContactField?: string | null;
+    status?: number;
 }
 
 export interface GetNewsletterListPayload {
@@ -36,6 +40,7 @@ export interface GetNewsletterListPayload {
     limit?: number;
     search?: string;
     status?: number;
+    type?: 'published' | 'draft' | 'all';
 }
 
 export interface UpdateNewsletterPayload {
@@ -46,6 +51,7 @@ export interface UpdateNewsletterPayload {
     imageRedirectUrl?: string;
     description?: string;
     htmlContent?: string;
+    footerContactField?: string | null;
     status?: number;
 }
 
@@ -53,6 +59,8 @@ export interface GetSubscribersListPayload {
     page?: number;
     limit?: number;
     search?: string;
+    status?: number;
+    type?: 'subscribed' | 'unsubscribed' | 'all';
 }
 
 // =========================
@@ -86,6 +94,14 @@ export const getNewsletterByIdAxios = async (id: number) => {
 // =========================
 export const updateNewsletterAxios = async (payload: UpdateNewsletterPayload) => {
     const response = await axiosInstance.post("/v1/newsletter/update", payload);
+    return response.data;
+};
+
+// =========================
+// Publish Draft Newsletter (Admin)
+// =========================
+export const publishNewsletterAxios = async (id: number) => {
+    const response = await axiosInstance.post("/v1/newsletter/publish", { id });
     return response.data;
 };
 

@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { PlusCircle, Trash2, Edit, Search, AlertTriangle, X, Mail } from 'lucide-react';
+import { PlusCircle, Trash2, Edit, Search, AlertTriangle, X, Mail, Send } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   getNewsletterListAxios,
   deleteNewsletterAxios,
+  publishNewsletterAxios,
   type NewsletterItem,
 } from '../../_api/newsletter';
 import { resolveFileUrl } from '../../_api/fileUpload';
@@ -14,12 +15,15 @@ export default function NewsletterList() {
   const [newsletters, setNewsletters] = useState<NewsletterItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'published' | 'draft'>('all');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalRecords, setTotalRecords] = useState(0);
 
   const [itemToDelete, setItemToDelete] = useState<NewsletterItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [itemToPublish, setItemToPublish] = useState<NewsletterItem | null>(null);
+  const [isPublishing, setIsPublishing] = useState(false);
 
   const fetchNewsletters = useCallback(async () => {
     setIsLoading(true);
@@ -28,7 +32,7 @@ export default function NewsletterList() {
         page,
         limit: 10,
         ...(search.trim() ? { search: search.trim() } : {}),
-        status: 1,
+        type: typeFilter,
       });
       const data = res?.data ?? res;
       setNewsletters(data?.newsletters ?? []);
@@ -39,11 +43,26 @@ export default function NewsletterList() {
     } finally {
       setIsLoading(false);
     }
-  }, [page, search]);
+  }, [page, search, typeFilter]);
 
   useEffect(() => {
     fetchNewsletters();
   }, [fetchNewsletters]);
+
+  const handlePublishConfirm = async () => {
+    if (!itemToPublish) return;
+    setIsPublishing(true);
+    try {
+      await publishNewsletterAxios(itemToPublish.id);
+      toast.success('Newsletter published and sent to subscribers');
+      setItemToPublish(null);
+      fetchNewsletters();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to publish newsletter');
+    } finally {
+      setIsPublishing(false);
+    }
+  };
 
   const handleDeleteConfirm = async () => {
     if (!itemToDelete) return;
@@ -75,9 +94,9 @@ export default function NewsletterList() {
         </Link>
       </div>
 
-      {/* Search */}
-      <div className="mb-6 flex items-center gap-3">
-        <div className="relative flex-1 max-w-md">
+      {/* Search & Status Filter */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex-1 min-w-[240px] max-w-md">
           <Search className="w-4 h-4 text-taupe absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -89,6 +108,29 @@ export default function NewsletterList() {
             placeholder="Search newsletters by title..."
             className="w-full pl-10 pr-4 py-2.5 bg-white border border-line rounded-lg text-sm text-ink outline-none focus:border-brass-deep"
           />
+        </div>
+        <div className="flex items-center gap-1.5 bg-white border border-line rounded-lg p-1">
+          {([
+            { label: 'All', value: 'all' },
+            { label: 'Published', value: 'published' },
+            { label: 'Drafts', value: 'draft' },
+          ] as const).map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              onClick={() => {
+                setPage(1);
+                setTypeFilter(tab.value);
+              }}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                typeFilter === tab.value
+                  ? 'bg-pine text-white'
+                  : 'text-ink-soft hover:text-ink'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -139,10 +181,10 @@ export default function NewsletterList() {
                         className={`inline-block px-2.5 py-1 text-[10px] uppercase font-bold tracking-widest rounded ${
                           item.status === 1
                             ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-ivory text-taupe'
+                            : 'bg-amber-50 text-amber-700'
                         }`}
                       >
-                        {item.status === 1 ? 'Active' : 'Inactive'}
+                        {item.status === 1 ? 'Published' : 'Draft'}
                       </span>
                     </td>
                     <td className="px-6 py-4 text-sm text-ink-soft whitespace-nowrap">
@@ -150,6 +192,15 @@ export default function NewsletterList() {
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-2">
+                        {item.status === 0 && (
+                          <button
+                            onClick={() => setItemToPublish(item)}
+                            className="w-8 h-8 rounded-full flex items-center justify-center text-taupe hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
+                            title="Publish & Send Draft"
+                          >
+                            <Send className="w-4 h-4" />
+                          </button>
+                        )}
                         <Link
                           to={`/admin/newsletters/edit/${item.id}`}
                           className="w-8 h-8 rounded-full flex items-center justify-center text-taupe hover:text-brass-deep hover:bg-brass/10 transition-colors"
@@ -157,13 +208,15 @@ export default function NewsletterList() {
                         >
                           <Edit className="w-4 h-4" />
                         </Link>
-                        <button
-                          onClick={() => setItemToDelete(item)}
-                          className="w-8 h-8 rounded-full flex items-center justify-center text-taupe hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                          title="Delete Newsletter"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {item.status === 0 && (
+                          <button
+                            onClick={() => setItemToDelete(item)}
+                            className="w-8 h-8 rounded-full flex items-center justify-center text-taupe hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                            title="Delete Draft"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -196,6 +249,59 @@ export default function NewsletterList() {
           </button>
         </div>
       )}
+
+      {/* Publish Confirmation Modal */}
+      <AnimatePresence>
+        {itemToPublish && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => !isPublishing && setItemToPublish(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-xl max-w-md w-full p-6 shadow-xl border border-line"
+            >
+              <div className="flex items-start justify-between mb-4">
+                <div className="flex items-center gap-3 text-pine">
+                  <Send className="w-5 h-5" />
+                  <h3 className="font-serif text-lg font-medium text-ink">Publish Newsletter?</h3>
+                </div>
+                <button
+                  onClick={() => !isPublishing && setItemToPublish(null)}
+                  className="text-taupe hover:text-ink"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <p className="text-sm text-ink-soft mb-6">
+                Publish <strong>{itemToPublish.title}</strong> and send emails to all active subscribers? This action cannot be undone.
+              </p>
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => setItemToPublish(null)}
+                  disabled={isPublishing}
+                  className="px-4 py-2 rounded-lg border border-line text-sm text-ink hover:bg-ivory"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handlePublishConfirm}
+                  disabled={isPublishing}
+                  className="px-4 py-2 rounded-lg bg-pine text-white text-sm font-medium hover:bg-pine-deep disabled:opacity-60"
+                >
+                  {isPublishing ? 'Publishing...' : 'Publish & Send'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Delete Confirmation Modal */}
       <AnimatePresence>

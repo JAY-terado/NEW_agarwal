@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Save, X, UploadCloud, Loader2, Monitor, Smartphone } from 'lucide-react';
+import { Save, Send, X, UploadCloud, Loader2, Monitor, Smartphone } from 'lucide-react';
 import {
   createNewsletterAxios,
   getNewsletterByIdAxios,
+  publishNewsletterAxios,
   updateNewsletterAxios,
 } from '../../_api/newsletter';
 import { uploadFileAxios, resolveFileUrl } from '../../_api/fileUpload';
@@ -15,6 +16,50 @@ const esc = (s: string) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c)
   );
 
+const DEFAULT_FOOTER_ADDRESS =
+  '9, Gokul Annexe, Agarwal Gardens, Opp. Muljibhai Mehta School,\nGokul Township, Virar (W), Maharashtra - 401303, India';
+const DEFAULT_FOOTER_PHONE = '+91 84080 08001';
+const DEFAULT_FOOTER_EMAIL = 'sales@agarwalrealties.com';
+
+const parseFooterContactField = (html?: string | null) => {
+  if (!html || !html.trim()) {
+    return {
+      address: DEFAULT_FOOTER_ADDRESS,
+      phone: DEFAULT_FOOTER_PHONE,
+      email: DEFAULT_FOOTER_EMAIL,
+    };
+  }
+  try {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const paragraphs = Array.from(doc.querySelectorAll('p'));
+    const rawAddressHtml = paragraphs[0]?.innerHTML ?? '';
+    const address = rawAddressHtml
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<[^>]+>/g, '')
+      .trim();
+    const telLink = doc.querySelector('a[href^="tel:"]');
+    const mailLink = doc.querySelector('a[href^="mailto:"]');
+    const phone =
+      telLink?.textContent?.trim() ||
+      (paragraphs[1]?.textContent?.split('·')[0]?.trim() ?? DEFAULT_FOOTER_PHONE);
+    const email =
+      mailLink?.textContent?.trim() ||
+      (paragraphs[1]?.textContent?.split('·')[1]?.trim() ?? DEFAULT_FOOTER_EMAIL);
+
+    return {
+      address: address || DEFAULT_FOOTER_ADDRESS,
+      phone,
+      email,
+    };
+  } catch {
+    return {
+      address: DEFAULT_FOOTER_ADDRESS,
+      phone: DEFAULT_FOOTER_PHONE,
+      email: DEFAULT_FOOTER_EMAIL,
+    };
+  }
+};
+
 export default function NewsletterForm() {
   const { id } = useParams();
   const isEdit = Boolean(id);
@@ -25,7 +70,11 @@ export default function NewsletterForm() {
   const [image, setImage] = useState('');
   const [imageRedirectUrl, setImageRedirectUrl] = useState('');
   const [description, setDescription] = useState('');
-  const [status, setStatus] = useState(1);
+  const [footerAddress, setFooterAddress] = useState(DEFAULT_FOOTER_ADDRESS);
+  const [footerPhone, setFooterPhone] = useState(DEFAULT_FOOTER_PHONE);
+  const [footerEmail, setFooterEmail] = useState(DEFAULT_FOOTER_EMAIL);
+  const [status, setStatus] = useState(0);
+  const [initialStatus, setInitialStatus] = useState<number>(0);
 
   const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop');
   const [isLoading, setIsLoading] = useState(isEdit);
@@ -48,7 +97,13 @@ export default function NewsletterForm() {
         setImage(item.image || '');
         setImageRedirectUrl(item.imageRedirectUrl || '');
         setDescription(item.description || '');
-        setStatus(item.status ?? 1);
+        const parsedFooter = parseFooterContactField(item.footerContactField);
+        setFooterAddress(parsedFooter.address);
+        setFooterPhone(parsedFooter.phone);
+        setFooterEmail(parsedFooter.email);
+        const loadedStatus = item.status ?? 0;
+        setStatus(loadedStatus);
+        setInitialStatus(loadedStatus);
       } catch (err: any) {
         toast.error(err?.response?.data?.message || 'Failed to load newsletter details');
       } finally {
@@ -78,8 +133,7 @@ export default function NewsletterForm() {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveNewsletter = async (targetStatus: 0 | 1) => {
     if (!title.trim() || !subtitle.trim()) {
       toast.error('Title and subtitle are required');
       return;
@@ -90,17 +144,28 @@ export default function NewsletterForm() {
     setIsSubmitting(true);
     try {
       if (isEdit && id) {
+        const numericId = Number(id);
         await updateNewsletterAxios({
-          id: Number(id),
+          id: numericId,
           title: title.trim(),
           subtitle: subtitle.trim(),
           image: image.trim(),
           imageRedirectUrl: redirectUrl,
           description,
-          htmlContent: previewHtml,
-          status,
+          htmlContent: submissionHtml,
+          footerContactField: isFooterCustom ? footerContactHtml : null,
         });
-        toast.success('Newsletter updated successfully');
+
+        if (targetStatus === 1 && initialStatus === 0) {
+          await publishNewsletterAxios(numericId);
+          toast.success('Newsletter published and sent to subscribers');
+        } else {
+          toast.success(
+            initialStatus === 0
+              ? 'Draft updated successfully'
+              : 'Newsletter updated successfully'
+          );
+        }
       } else {
         await createNewsletterAxios({
           title: title.trim(),
@@ -108,9 +173,15 @@ export default function NewsletterForm() {
           image: image.trim(),
           imageRedirectUrl: redirectUrl,
           description,
-          htmlContent: previewHtml,
+          htmlContent: submissionHtml,
+          footerContactField: isFooterCustom ? footerContactHtml : null,
+          status: targetStatus,
         });
-        toast.success('Newsletter created successfully');
+        toast.success(
+          targetStatus === 0
+            ? 'Newsletter saved as draft'
+            : 'Newsletter published and sent to subscribers'
+        );
       }
       navigate('/admin/newsletters');
     } catch (err: any) {
@@ -120,9 +191,47 @@ export default function NewsletterForm() {
     }
   };
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveNewsletter(isEdit && initialStatus === 1 ? 1 : 0);
+  };
+
   const resolvedBanner = resolveFileUrl(image);
 
-  const previewHtml = useMemo(() => {
+  const isFooterCustom =
+    footerAddress.trim() !== DEFAULT_FOOTER_ADDRESS.trim() ||
+    footerPhone.trim() !== DEFAULT_FOOTER_PHONE.trim() ||
+    footerEmail.trim() !== DEFAULT_FOOTER_EMAIL.trim();
+
+  const footerContactHtml = useMemo(() => {
+    const addrHtml = esc(footerAddress.trim() || DEFAULT_FOOTER_ADDRESS).replace(/\n/g, '<br />\n                ');
+    const cleanPhone = footerPhone.trim();
+    const cleanEmail = footerEmail.trim();
+    const contactParts: string[] = [];
+    if (cleanPhone) {
+      const telHref = cleanPhone.replace(/[^+\d]/g, '');
+      contactParts.push(
+        `<a href="tel:${esc(telHref)}" style="color: #DCBC7C; text-decoration: none;">${esc(cleanPhone)}</a>`
+      );
+    }
+    if (cleanEmail) {
+      contactParts.push(
+        `<a href="mailto:${esc(cleanEmail)}" style="color: #DCBC7C; text-decoration: none;">${esc(cleanEmail)}</a>`
+      );
+    }
+
+    return `<p style="margin: 0 0 10px 0; font-size: 12px; line-height: 19px; color: #B8B2A6;">
+                ${addrHtml}
+              </p>${
+                contactParts.length > 0
+                  ? `\n              <p style="margin: 0 0 16px 0; font-size: 12px; line-height: 18px; color: #DCBC7C;">
+                ${contactParts.join('\n                &nbsp;&middot;&nbsp;\n                ')}
+              </p>`
+                  : ''
+              }`;
+  }, [footerAddress, footerPhone, footerEmail]);
+
+  const buildNewsletterHtml = (contactSlotHtml: string) => {
     const bodyHtml = description.trim().startsWith('<')
       ? description
       : esc(description).replace(/\n/g, '<br>');
@@ -184,16 +293,7 @@ export default function NewsletterForm() {
                 />
               </a>
 
-              <p style="margin: 0 0 10px 0; font-size: 12px; line-height: 19px; color: #B8B2A6;">
-                9, Gokul Annexe, Agarwal Gardens, Opp. Muljibhai Mehta School,<br />
-                Gokul Township, Virar (W), Maharashtra - 401303, India
-              </p>
-
-              <p style="margin: 0 0 16px 0; font-size: 12px; line-height: 18px; color: #DCBC7C;">
-                <a href="tel:+918408008001" style="color: #DCBC7C; text-decoration: none;">+91 84080 08001</a>
-                &nbsp;&middot;&nbsp;
-                <a href="mailto:sales@agarwalrealties.com" style="color: #DCBC7C; text-decoration: none;">sales@agarwalrealties.com</a>
-              </p>
+              ${contactSlotHtml}
 
               <p style="margin: 0; font-size: 11px; line-height: 18px; color: #8F897D;">
                 &copy; 2026 Agarwal Group. All rights reserved. &middot;
@@ -207,14 +307,36 @@ export default function NewsletterForm() {
   </table>
 </body>
 </html>`;
-  }, [title, subtitle, resolvedBanner, imageRedirectUrl, description]);
+  };
+
+  const previewHtml = useMemo(
+    () => buildNewsletterHtml(footerContactHtml),
+    [title, subtitle, resolvedBanner, imageRedirectUrl, description, footerContactHtml]
+  );
+  const submissionHtml = useMemo(
+    () => buildNewsletterHtml('{{FOOTER_CONTACT}}'),
+    [title, subtitle, resolvedBanner, imageRedirectUrl, description]
+  );
 
   return (
     <div className="max-w-7xl mx-auto">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-3xl font-serif text-ink">
-          {isEdit ? 'Edit Newsletter' : 'Create Newsletter'}
-        </h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-3xl font-serif text-ink">
+            {isEdit ? 'Edit Newsletter' : 'Create Newsletter'}
+          </h1>
+          {isEdit && !isLoading && (
+            <span
+              className={`px-2.5 py-1 text-[10px] uppercase font-bold tracking-widest rounded ${
+                status === 1
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'bg-amber-50 text-amber-700'
+              }`}
+            >
+              {status === 1 ? 'Published' : 'Draft'}
+            </span>
+          )}
+        </div>
         <button
           type="button"
           onClick={() => navigate('/admin/newsletters')}
@@ -331,14 +453,99 @@ export default function NewsletterForm() {
               />
             </div>
 
-            <button
-              type="submit"
-              disabled={isSubmitting || isUploading}
-              className="mt-2 flex items-center justify-center gap-2 bg-pine hover:bg-pine-deep text-white px-5 py-3 rounded-lg text-sm font-bold tracking-wide transition-colors shadow-md disabled:opacity-60"
-            >
-              <Save className="w-4 h-4" />
-              {isSubmitting ? 'Saving...' : isEdit ? 'Update Newsletter' : 'Save Newsletter'}
-            </button>
+            {/* Footer Contact Fields */}
+            <div className="pt-3 border-t border-line flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-taupe">
+                  Footer Contact
+                </span>
+                {isFooterCustom && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFooterAddress(DEFAULT_FOOTER_ADDRESS);
+                      setFooterPhone(DEFAULT_FOOTER_PHONE);
+                      setFooterEmail(DEFAULT_FOOTER_EMAIL);
+                    }}
+                    className="text-[11px] font-semibold text-brass-deep hover:underline cursor-pointer"
+                  >
+                    Reset default
+                  </button>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-ink-soft mb-1">
+                  Address
+                </label>
+                <textarea
+                  rows={2}
+                  value={footerAddress}
+                  onChange={(e) => setFooterAddress(e.target.value)}
+                  placeholder={DEFAULT_FOOTER_ADDRESS}
+                  className="w-full border border-line rounded-lg px-3 py-2 text-xs text-ink outline-none focus:border-brass-deep resize-y"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-xs font-bold text-ink-soft mb-1">
+                    Phone
+                  </label>
+                  <input
+                    type="text"
+                    value={footerPhone}
+                    onChange={(e) => setFooterPhone(e.target.value)}
+                    placeholder={DEFAULT_FOOTER_PHONE}
+                    className="w-full border border-line rounded-lg px-3 py-2 text-xs text-ink outline-none focus:border-brass-deep"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-ink-soft mb-1">
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    value={footerEmail}
+                    onChange={(e) => setFooterEmail(e.target.value)}
+                    placeholder={DEFAULT_FOOTER_EMAIL}
+                    className="w-full border border-line rounded-lg px-3 py-2 text-xs text-ink outline-none focus:border-brass-deep"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {(!isEdit || initialStatus === 0) ? (
+              <div className="mt-2 flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  disabled={isSubmitting || isUploading}
+                  onClick={() => saveNewsletter(0)}
+                  className="flex items-center justify-center gap-2 bg-white hover:bg-ivory text-ink border border-line px-5 py-3 rounded-lg text-sm font-bold tracking-wide transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  <Save className="w-4 h-4" />
+                  {isSubmitting ? 'Saving...' : isEdit ? 'Update Draft' : 'Save as Draft'}
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmitting || isUploading}
+                  onClick={() => saveNewsletter(1)}
+                  className="flex items-center justify-center gap-2 bg-pine hover:bg-pine-deep text-white px-5 py-3 rounded-lg text-sm font-bold tracking-wide transition-colors shadow-md disabled:opacity-60 cursor-pointer"
+                >
+                  <Send className="w-4 h-4" />
+                  {isSubmitting ? 'Publishing...' : 'Publish & Send'}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="submit"
+                disabled={isSubmitting || isUploading}
+                className="mt-2 flex items-center justify-center gap-2 bg-pine hover:bg-pine-deep text-white px-5 py-3 rounded-lg text-sm font-bold tracking-wide transition-colors shadow-md disabled:opacity-60 cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                {isSubmitting ? 'Updating...' : 'Update Newsletter'}
+              </button>
+            )}
           </form>
 
           {/* Right: Live Preview */}
