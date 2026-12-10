@@ -191,7 +191,7 @@ export default function ProjectNavbar() {
                     {projects.filter(p => !location.pathname.includes(p.slug)).map(p => {
                       const isHorizon = p.slug === 'horizon';
                       const CardWrapper = isHorizon ? 'div' : Link;
-                      const wrapperProps = isHorizon ? {} : { to: `/projects/${p.slug}` };
+                      const wrapperProps = isHorizon ? {} : { to: `/projects/${p.routeSlug}` };
 
                       return (
                         <CardWrapper

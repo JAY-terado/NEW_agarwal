@@ -1,6 +1,6 @@
 import HeroVideo from '../components/HeroVideo';
 import { useState, useEffect, useRef } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   MapPin,
@@ -39,7 +39,7 @@ const iconComponents: Record<string, React.ElementType> = {
   Trophy
 };
 
-import { projects } from '../data/projects';
+import { projects, findProjectBySlug } from '../data/projects';
 import { defaultProjectFaqs } from '../data/faqs';
 import { requestCallbackAxios, downloadBrochureAxios, extractErrorMessage } from '../_api/user';
 import toast from 'react-hot-toast';
@@ -346,7 +346,9 @@ const amenityImageMap: Record<string, string> = {
 
 export default function ProjectDetails() {
   const { slug } = useParams<{ slug: string }>();
-  const [project, setProject] = useState(projects.find((p) => p.slug === slug));
+  const navigate = useNavigate();
+  const initialProject = findProjectBySlug(slug);
+  const [project, setProject] = useState(initialProject);
   const [formSubmitted, setFormSubmitted] = useState(false);
   const [lightbox, setLightbox] = useState<{ images: string[], index: number } | null>(null);
 
@@ -359,12 +361,17 @@ export default function ProjectDetails() {
   const [isFormSubmitting, setIsFormSubmitting] = useState(false);
   const [isBrochureSubmitting, setIsBrochureSubmitting] = useState(false);
   const contactRef = useRef<HTMLElement>(null);
-  const [activeAmenityTab, setActiveAmenityTab] = useState<'Project Elevation' | 'Podium Amenities' | 'Rooftop Amenities' | 'Clubhouse Amenities'>(slug === 'skyrise' ? 'Clubhouse Amenities' : 'Podium Amenities');
+  const [activeAmenityTab, setActiveAmenityTab] = useState<'Project Elevation' | 'Podium Amenities' | 'Rooftop Amenities' | 'Clubhouse Amenities'>(initialProject?.slug === 'skyrise' ? 'Clubhouse Amenities' : 'Podium Amenities');
   const [activeFaq, setActiveFaq] = useState<number | null>(null);
   const [showAllFaqs, setShowAllFaqs] = useState(false);
 
   useEffect(() => {
-    setProject(projects.find((p) => p.slug === slug));
+    const resolved = findProjectBySlug(slug);
+    if (slug && resolved && slug !== resolved.routeSlug) {
+      navigate(`/projects/${resolved.routeSlug}`, { replace: true });
+      return;
+    }
+    setProject(resolved);
     setFormSubmitted(false);
     setLightbox(null);
     setShowFloater(false);
@@ -372,9 +379,9 @@ export default function ProjectDetails() {
     setIsManualFloater(false);
     setIsBrochureDrawerOpen(false);
     setBrochureFormSubmitted(false);
-    setActiveAmenityTab(slug === 'skyrise' ? 'Clubhouse Amenities' : 'Podium Amenities');
+    setActiveAmenityTab(resolved?.slug === 'skyrise' ? 'Clubhouse Amenities' : 'Podium Amenities');
     window.scrollTo(0, 0);
-  }, [slug]);
+  }, [slug, navigate]);
 
   useEffect(() => {
     if (!showFloater || hasClosedFloater) {
@@ -1278,7 +1285,7 @@ export default function ProjectDetails() {
                               <span>Enquire Now</span>
                               <span className="arr">→</span>
                             </button>
-                            <Link className="btn-explore" to={`/projects/${proj.slug}`}>
+                            <Link className="btn-explore" to={`/projects/${proj.routeSlug}`}>
                               <span>Explore</span>
                               <span className="arr">→</span>
                             </Link>

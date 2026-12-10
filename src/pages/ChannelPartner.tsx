@@ -222,7 +222,7 @@ export default function ChannelPartner() {
 
               const isHorizon = proj.slug === 'horizon';
               const CardWrapper = isHorizon ? 'div' : Link;
-              const wrapperProps = isHorizon ? {} : { to: `/projects/${proj.slug}` };
+              const wrapperProps = isHorizon ? {} : { to: `/projects/${proj.routeSlug}` };
 
               return (
                 <CardWrapper key={proj.slug} {...(wrapperProps as any)} style={{ display: 'block', textDecoration: 'none', borderRadius: '12px', overflow: 'hidden', background: '#fff', boxShadow: '0 10px 30px rgba(0,0,0,0.05)', transition: 'transform 0.3s ease', cursor: isHorizon ? 'default' : 'pointer' }} onMouseEnter={e => e.currentTarget.style.transform = isHorizon ? 'none' : 'translateY(-5px)'} onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}>

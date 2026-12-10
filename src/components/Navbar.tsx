@@ -418,7 +418,7 @@ export default function Navbar() {
                 const isHorizon = proj.slug === 'horizon';
                 const isSkyrise = proj.slug === 'skyrise';
                 const Wrapper = isHorizon ? 'div' : Link;
-                const wrapperProps = isHorizon ? {} : { to: `/projects/${proj.slug}` };
+                const wrapperProps = isHorizon ? {} : { to: `/projects/${proj.routeSlug}` };
 
                 return (
                   <Wrapper key={proj.slug} {...(wrapperProps as any)} style={{ display: 'block', textDecoration: 'none', cursor: isHorizon ? 'default' : 'pointer' }}
@@ -545,7 +545,7 @@ export default function Navbar() {
                                 {item.items?.map(p => {
                                   const isHorizon = p.slug === 'horizon';
                                   const Wrapper = isHorizon ? 'div' : Link;
-                                  const wrapperProps = isHorizon ? {} : { to: `/projects/${p.slug}`, onClick: () => setMobileMenuOpen(false) };
+                                  const wrapperProps = isHorizon ? {} : { to: `/projects/${p.routeSlug}`, onClick: () => setMobileMenuOpen(false) };
 
                                   return (
                                     <Wrapper

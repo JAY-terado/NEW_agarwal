@@ -734,7 +734,7 @@ export default function Home() {
                             <span>Enquire Now</span>
                             <span className="arr">→</span>
                           </Link>
-                          <Link className="btn-explore" to={`/projects/${proj.slug}`}>
+                          <Link className="btn-explore" to={`/projects/${proj.routeSlug}`}>
                             <span>Explore</span>
                             <span className="arr">→</span>
                           </Link>

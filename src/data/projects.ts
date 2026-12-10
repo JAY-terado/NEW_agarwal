@@ -17,6 +17,7 @@ export interface ConnectivityRow {
 
 export interface Project {
   slug: string;
+  routeSlug: string;
   name: string;
   location: string;
   status: string;
@@ -42,6 +43,7 @@ export interface Project {
 export const projects: Project[] = [
   {
     slug: 'infinity',
+    routeSlug: 'agarwal-infinity',
     name: 'Agarwal Infinity',
     location: 'Opp. D-Mart, New Viva College Road, Virar (W), MMR Mumbai',
     status: 'Under Construction',
@@ -181,6 +183,7 @@ export const projects: Project[] = [
   },
   {
     slug: 'sky-heights',
+    routeSlug: 'agarwal-sky-heights',
     name: 'Agarwal Sky Heights',
     location: 'Yashwant Smart City, Gokhiware, Vasai (E), MMR Mumbai',
     status: 'Nearing Completion',
@@ -352,6 +355,7 @@ export const projects: Project[] = [
   },
   {
     slug: 'skyrise',
+    routeSlug: 'agarwal-skyrise',
     name: 'Agarwal Skyrise',
     location: 'Y.K Nagar NX, Near Global City, Virar (W), MMR Mumbai',
     status: 'Nearing Completion',
@@ -527,6 +531,7 @@ export const projects: Project[] = [
   },
   {
     slug: 'horizon',
+    routeSlug: 'agarwal-horizon',
     name: 'Agarwal Horizon',
     location: 'Opp. Balaji Hanuman Temple, Virar-Nsp Link Road, Nilemore, Virar (W), MMR Mumbai',
     status: 'Ready to Move',
@@ -594,3 +599,6 @@ export const projects: Project[] = [
     mapEmbedUrl: 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3762.176013521966!2d72.79982009999999!3d19.4479766!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3be7aa2b7336c9df%3A0xa20ede8f1d00bbf2!2sGlory%20-%20Agarwal%20Group!5e0!3m2!1sen!2sin!4v1784611810538!5m2!1sen!2sin'
   }
 ];
+
+export const findProjectBySlug = (slug?: string): Project | undefined =>
+  projects.find((p) => p.routeSlug === slug || p.slug === slug);

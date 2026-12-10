@@ -27,6 +27,7 @@ export interface DownloadBrochurePayload {
     fullName: string;
     email: string;
     mobileNumber: string;
+    project?: string;
 }
 
 export const downloadBrochureAxios = async (

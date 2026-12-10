@@ -25,10 +25,10 @@ export default function Sitemap() {
       title: 'Our Projects',
       icon: <Building2 className="w-6 h-6 text-brass" strokeWidth={1.5} />,
       links: [
-        { label: 'Agarwal Infinity', to: '/projects/infinity' },
-        { label: 'Agarwal Sky Heights', to: '/projects/sky-heights' },
-        { label: 'Agarwal Skyrise', to: '/projects/skyrise' },
-        { label: 'Upcoming Project', to: '/projects/horizon', disabled: true },
+        { label: 'Agarwal Infinity', to: '/projects/agarwal-infinity' },
+        { label: 'Agarwal Sky Heights', to: '/projects/agarwal-sky-heights' },
+        { label: 'Agarwal Skyrise', to: '/projects/agarwal-skyrise' },
+        { label: 'Upcoming Project', to: '/projects/agarwal-horizon', disabled: true },
       ],
     },
     {

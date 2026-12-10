@@ -142,12 +142,12 @@ export default function Footer() {
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               {[
-                { to: '/projects/infinity', label: 'Agarwal Infinity' },
-                { to: '/projects/sky-heights', label: 'Agarwal Sky Heights' },
-                { to: '/projects/skyrise', label: 'Agarwal Skyrise' },
-                // { to: '/projects/horizon', label: 'Agarwal Horizon' },
+                { to: '/projects/agarwal-infinity', label: 'Agarwal Infinity' },
+                { to: '/projects/agarwal-sky-heights', label: 'Agarwal Sky Heights' },
+                { to: '/projects/agarwal-skyrise', label: 'Agarwal Skyrise' },
+                // { to: '/projects/agarwal-horizon', label: 'Agarwal Horizon' },
               ].map(link => {
-                const isHorizon = link.to === '/projects/horizon';
+                const isHorizon = link.to === '/projects/agarwal-horizon';
                 const Wrapper = isHorizon ? 'span' : Link;
                 const wrapperProps = isHorizon ? {} : { to: link.to, onClick: () => window.scrollTo(0, 0) };
 
