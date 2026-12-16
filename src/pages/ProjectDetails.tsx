@@ -435,6 +435,14 @@ export default function ProjectDetails() {
 
   const heroImage = projectHeroMap[project.slug];
 
+  const projectKeyMap: Record<string, string> = {
+    infinity: 'agarwalInfinity',
+    'sky-heights': 'agarwalSkyHeights',
+    skyrise: 'agarwalSkyrise',
+    horizon: 'agarwalHorizon',
+  };
+  const projectApiKey = projectKeyMap[project.slug] || project.slug;
+
   const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
@@ -449,6 +457,7 @@ export default function ProjectDetails() {
         fullName,
         email,
         mobileNumber,
+        project: projectApiKey,
       });
       toast.success(res?.message || 'Callback requested successfully!');
       setFormSubmitted(true);
@@ -476,6 +485,7 @@ export default function ProjectDetails() {
         fullName,
         email,
         mobileNumber,
+        project: projectApiKey,
       });
       toast.success(res?.message || 'Brochure request submitted successfully!');
       setBrochureFormSubmitted(true);
