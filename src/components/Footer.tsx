@@ -1,17 +1,35 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
-import { requestCallbackAxios, extractErrorMessage } from '../_api/user';
+import {
+  requestCallbackAxios,
+  extractErrorMessage,
+  getProjectApiKey,
+  validateLeadFields,
+  extractLeadReference,
+} from '../_api/user';
+import { findProjectBySlug } from '../data/projects';
 import toast from 'react-hot-toast';
 import NewsletterSignup from './NewsletterSignup';
 import Logo from '../assets/logo2.webp';
 import Logo260 from '../assets/logo2-260.webp';
 
 export default function Footer() {
+  const location = useLocation();
   const [isSiteVisitModalOpen, setIsSiteVisitModalOpen] = useState(false);
   const [siteVisitSubmitted, setSiteVisitSubmitted] = useState(false);
+  const [siteVisitReference, setSiteVisitReference] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const routeSlug = location.pathname.startsWith('/projects/') ? location.pathname.split('/')[2] : undefined;
+  const activeProject = routeSlug ? findProjectBySlug(routeSlug) : undefined;
+  const activeProjectApiKey = activeProject ? getProjectApiKey(activeProject.slug) : undefined;
+
+  useEffect(() => {
+    setSiteVisitSubmitted(false);
+    setSiteVisitReference(null);
+  }, [location.pathname]);
 
   const handleSiteVisitSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -21,23 +39,28 @@ export default function Footer() {
     const mobileNumber = (formData.get('mobile_number') as string)?.trim() || '';
     const email = (formData.get('email') as string)?.trim() || '';
 
+    const validationError = validateLeadFields({ fullName, mobileNumber, email });
+    if (validationError) {
+      toast.error(validationError);
+      return;
+    }
+
     try {
       setIsSubmitting(true);
       const res = await requestCallbackAxios({
         fullName,
         email,
         mobileNumber,
+        requestType: 'site-visit',
+        ...(activeProjectApiKey ? { project: activeProjectApiKey } : {}),
       });
-      toast.success(res?.message || 'Callback requested successfully!');
+      toast.success(res?.message || 'Site visit requested successfully!');
+      setSiteVisitReference(extractLeadReference(res));
       setSiteVisitSubmitted(true);
       form.reset();
-      setTimeout(() => {
-        setIsSiteVisitModalOpen(false);
-        setSiteVisitSubmitted(false);
-      }, 3000);
     } catch (error: any) {
       console.error('Error submitting site visit request', error);
-      const msg = extractErrorMessage(error, 'Failed to submit callback request. Please try again.');
+      const msg = extractErrorMessage(error, 'Failed to submit site visit request. Please try again.');
       toast.error(msg);
     } finally {
       setIsSubmitting(false);
@@ -327,10 +350,15 @@ export default function Footer() {
               </button>
 
               <div className="ft serif" style={{ fontFamily: '"Fraunces", serif', fontSize: '1.6rem', fontWeight: 400, color: 'var(--color-ink)', paddingBottom: '4px', lineHeight: 1.4 }}>
-                Request an <span className="text-brass">Immediate Callback</span> Pre Reserving Your Site Visit.
+                Schedule Your <span className="text-brass">Site Visit</span>.
               </div>
+              {activeProject && (
+                <div style={{ fontSize: '.72rem', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--color-brass-deep)', fontWeight: 700, marginBottom: '6px' }}>
+                  Project: {activeProject.name}
+                </div>
+              )}
               <div className="fsub" style={{ fontSize: '.86rem', color: 'var(--color-ink-soft)', paddingBottom: '20px', marginBottom: '20px', fontWeight: 300, borderBottom: '1px solid var(--color-line)' }}>
-                Share your details and our relationship manager will contact you soon.
+                Share your details and our relationship manager will contact you soon to confirm your visit.
               </div>
               <AnimatePresence mode="wait">
                 {!siteVisitSubmitted ? (
@@ -367,10 +395,11 @@ export default function Footer() {
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <label style={{ display: 'block', fontSize: '.7rem', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--color-taupe)', fontWeight: 600 }}>Email Address</label>
+                      <label style={{ display: 'block', fontSize: '.7rem', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--color-taupe)', fontWeight: 600 }}>Email Address*</label>
                       <input
                         type="email"
                         name="email"
+                        required
                         pattern="[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"
                         title="Please enter a valid email address (e.g. name@example.com)"
                         placeholder="you@email.com"
@@ -402,10 +431,15 @@ export default function Footer() {
                         <polyline points="20 6 9 17 4 12" />
                       </svg>
                     </div>
-                    <h3 className="serif" style={{ fontFamily: '"Fraunces", serif', fontSize: '1.5rem', fontWeight: 500, color: 'var(--color-ink)' }}>Callback Requested!</h3>
+                    <h3 className="serif" style={{ fontFamily: '"Fraunces", serif', fontSize: '1.5rem', fontWeight: 500, color: 'var(--color-ink)' }}>Site Visit Requested!</h3>
                     <p style={{ fontSize: '.86rem', color: 'var(--color-ink-soft)', lineHeight: 1.6 }}>
-                      Thank you! Your details have been submitted. Our relationship manager will reach out shortly to schedule your site visit.
+                      Thank you! Your site visit request{activeProject ? <> for <strong>{activeProject.name}</strong></> : ''} has been submitted. Our relationship manager will reach out shortly to schedule your visit.
                     </p>
+                    {siteVisitReference && (
+                      <p style={{ fontSize: '.78rem', fontWeight: 600, color: 'var(--color-brass-deep)' }}>
+                        Reference: {siteVisitReference}
+                      </p>
+                    )}
                   </motion.div>
                 )}
               </AnimatePresence>

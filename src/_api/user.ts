@@ -1,6 +1,58 @@
 import axiosInstance from "../../axios/axiosInstance";
 
 // =========================
+// Shared Lead Helpers & Project Mapping
+// =========================
+export const PROJECT_API_KEY_MAP: Record<string, string> = {
+    infinity: 'agarwalInfinity',
+    'agarwal-infinity': 'agarwalInfinity',
+    'sky-heights': 'agarwalSkyHeights',
+    'agarwal-sky-heights': 'agarwalSkyHeights',
+    skyrise: 'agarwalSkyrise',
+    'agarwal-skyrise': 'agarwalSkyrise',
+    horizon: 'agarwalHorizon',
+    'agarwal-horizon': 'agarwalHorizon',
+};
+
+export const getProjectApiKey = (slug?: string): string | undefined => {
+    if (!slug) return undefined;
+    return PROJECT_API_KEY_MAP[slug] || slug;
+};
+
+export const validateLeadFields = ({
+    fullName,
+    mobileNumber,
+    email,
+}: {
+    fullName: string;
+    mobileNumber: string;
+    email: string;
+}): string | null => {
+    if (!fullName.trim()) {
+        return 'Please enter your full name.';
+    }
+    if (!/^[0-9]{10}$/.test(mobileNumber.trim())) {
+        return 'Please enter a valid 10-digit mobile number.';
+    }
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+        return 'Please enter a valid email address.';
+    }
+    return null;
+};
+
+export const extractLeadReference = (res: any): string | null => {
+    return (
+        res?.data?.referenceNumber ||
+        res?.data?.reference ||
+        res?.data?.refNo ||
+        res?.referenceNumber ||
+        res?.reference ||
+        res?.refNo ||
+        null
+    );
+};
+
+// =========================
 // Request Callback
 // =========================
 export interface RequestCallbackPayload {
@@ -8,6 +60,7 @@ export interface RequestCallbackPayload {
     email: string;
     mobileNumber: string;
     project?: string;
+    requestType?: 'callback' | 'site-visit';
 }
 
 export const requestCallbackAxios = async (

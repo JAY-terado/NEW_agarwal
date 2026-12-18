@@ -2,9 +2,9 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
-import { requestCallbackAxios, extractErrorMessage } from '../_api/user';
+import { requestCallbackAxios, extractErrorMessage, getProjectApiKey, validateLeadFields, extractLeadReference } from '../_api/user';
 import toast from 'react-hot-toast';
-import { projects } from '../data/projects';
+import { projects, findProjectBySlug } from '../data/projects';
 import LogoHero from '../assets/logo1.webp';
 import LogoHero260 from '../assets/logo1-260.webp';
 import LogoOther from '../assets/logo2.webp';
@@ -53,9 +53,16 @@ export default function Navbar() {
   const [isEnquireModalOpen, setIsEnquireModalOpen] = useState(false);
   const [contactSubmitted, setContactSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [contactReference, setContactReference] = useState<string | null>(null);
+
+  const routeSlug = location.pathname.startsWith('/projects/') ? location.pathname.split('/')[2] : undefined;
+  const activeProject = routeSlug ? findProjectBySlug(routeSlug) : undefined;
+  const activeProjectApiKey = activeProject ? getProjectApiKey(activeProject.slug) : undefined;
 
   useEffect(() => {
     const handleOpenEnquire = () => {
+      setContactSubmitted(false);
+      setContactReference(null);
       setIsEnquireModalOpen(true);
     };
     window.addEventListener('openEnquireModal', handleOpenEnquire);
@@ -72,20 +79,24 @@ export default function Navbar() {
     const mobileNumber = (formData.get('mobile_number') as string)?.trim() || '';
     const email = (formData.get('email') as string)?.trim() || '';
 
+    const validationError = validateLeadFields({ fullName, mobileNumber, email });
+    if (validationError) {
+      toast.error(validationError);
+      return;
+    }
+
     try {
       setIsSubmitting(true);
       const res = await requestCallbackAxios({
         fullName,
         email,
         mobileNumber,
+        ...(activeProjectApiKey ? { project: activeProjectApiKey } : {}),
       });
       toast.success(res?.message || 'Callback requested successfully!');
+      setContactReference(extractLeadReference(res));
       setContactSubmitted(true);
       form.reset();
-      setTimeout(() => {
-        setIsEnquireModalOpen(false);
-        setContactSubmitted(false);
-      }, 3000);
     } catch (error: any) {
       console.error('Error submitting form', error);
       const msg = extractErrorMessage(error, 'Failed to submit callback request. Please try again.');
@@ -735,10 +746,11 @@ export default function Navbar() {
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <label style={{ display: 'block', fontSize: '.7rem', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--color-taupe)', fontWeight: 600 }}>Email Address</label>
+                      <label style={{ display: 'block', fontSize: '.7rem', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--color-taupe)', fontWeight: 600 }}>Email Address*</label>
                       <input
                         type="email"
                         name="email"
+                        required
                         pattern="[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"
                         title="Please enter a valid email address (e.g. name@example.com)"
                         placeholder="you@email.com"
@@ -772,8 +784,13 @@ export default function Navbar() {
                     </div>
                     <h3 className="serif" style={{ fontFamily: '"Fraunces", serif', fontSize: '1.5rem', fontWeight: 500, color: 'var(--color-ink)' }}>Callback Requested!</h3>
                     <p style={{ fontSize: '.86rem', color: 'var(--color-ink-soft)', lineHeight: 1.6 }}>
-                      Thank you! Your details have been submitted. Our relationship manager will reach out shortly.
+                      Thank you! Your details{activeProject ? <> for <strong>{activeProject.name}</strong></> : ''} have been submitted. Our relationship manager will reach out shortly.
                     </p>
+                    {contactReference && (
+                      <p style={{ fontSize: '.78rem', fontWeight: 600, color: 'var(--color-brass-deep)' }}>
+                        Reference: {contactReference}
+                      </p>
+                    )}
                   </motion.div>
                 )}
               </AnimatePresence>

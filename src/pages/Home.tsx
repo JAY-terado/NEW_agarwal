@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { projects } from '../data/projects';
 import { homeFaqs } from '../data/faqs';
-import { requestCallbackAxios, extractErrorMessage } from '../_api/user';
+import { requestCallbackAxios, extractErrorMessage, getProjectApiKey, validateLeadFields, extractLeadReference } from '../_api/user';
 import toast from 'react-hot-toast';
 import { useBlogContext } from '../context/BlogContext';
 import { resolveFileUrl } from '../_api/fileUpload';
@@ -146,6 +146,8 @@ export default function Home() {
   const [activeVideoModal, setActiveVideoModal] = useState<Testimonial | null>(null);
 
   const [isEnquireModalOpen, setIsEnquireModalOpen] = useState(false);
+  const [enquireProject, setEnquireProject] = useState<{ name: string; apiKey: string } | null>(null);
+  const [contactReference, setContactReference] = useState<string | null>(null);
   const [isHeroTextVisible, setIsHeroTextVisible] = useState(true);
   const heroTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -429,7 +431,7 @@ export default function Home() {
   const countFamilies = useCountUp(5000, 2000, statsTriggered);
   const [isContactSubmitting, setIsContactSubmitting] = useState(false);
 
-  const handleContactSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleContactSubmit = async (e: React.FormEvent<HTMLFormElement>, includeModalProject = false) => {
     e.preventDefault();
     const form = e.currentTarget;
     const formData = new FormData(form);
@@ -437,14 +439,22 @@ export default function Home() {
     const mobileNumber = (formData.get('mobile_number') as string)?.trim() || '';
     const email = (formData.get('email') as string)?.trim() || '';
 
+    const validationError = validateLeadFields({ fullName, mobileNumber, email });
+    if (validationError) {
+      toast.error(validationError);
+      return;
+    }
+
     try {
       setIsContactSubmitting(true);
       const res = await requestCallbackAxios({
         fullName,
         email,
         mobileNumber,
+        ...(includeModalProject && enquireProject ? { project: enquireProject.apiKey } : {}),
       });
       toast.success(res?.message || 'Callback requested successfully!');
+      setContactReference(extractLeadReference(res));
       setContactSubmitted(true);
       form.reset();
     } catch (err: any) {
@@ -728,6 +738,12 @@ export default function Home() {
                             to="/contact"
                             onClick={(e) => {
                               e.preventDefault();
+                              setContactSubmitted(false);
+                              setContactReference(null);
+                              setEnquireProject({
+                                name: projectName,
+                                apiKey: getProjectApiKey(proj.slug) || proj.slug,
+                              });
                               setIsEnquireModalOpen(true);
                             }}
                           >
@@ -1264,7 +1280,7 @@ export default function Home() {
             </div>
             <AnimatePresence mode="wait">
               {!contactSubmitted ? (
-                <form onSubmit={handleContactSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                <form onSubmit={(e) => handleContactSubmit(e, false)} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     <label style={{ display: 'block', fontSize: '.7rem', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--color-taupe)', fontWeight: 600 }}>Full Name*</label>
                     <input
@@ -1297,10 +1313,11 @@ export default function Home() {
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <label style={{ display: 'block', fontSize: '.7rem', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--color-taupe)', fontWeight: 600 }}>Email Address</label>
+                    <label style={{ display: 'block', fontSize: '.7rem', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--color-taupe)', fontWeight: 600 }}>Email Address*</label>
                     <input
                       type="email"
                       name="email"
+                      required
                       pattern="[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"
                       title="Please enter a valid email address (e.g. name@example.com)"
                       placeholder="you@email.com"
@@ -1427,12 +1444,17 @@ export default function Home() {
               <div className="ft serif" style={{ fontFamily: '"Fraunces", serif', fontSize: '1.6rem', fontWeight: 400, color: 'var(--color-ink)', paddingBottom: '4px', lineHeight: 1.4 }}>
                 Request an <span className="text-brass">Immediate Callback</span> for Exclusive Offers.
               </div>
+              {enquireProject && (
+                <div style={{ fontSize: '.72rem', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--color-brass-deep)', fontWeight: 700, marginBottom: '6px' }}>
+                  Project: {enquireProject.name}
+                </div>
+              )}
               <div className="fsub" style={{ fontSize: '.86rem', color: 'var(--color-ink-soft)', paddingBottom: '20px', marginBottom: '20px', fontWeight: 300, borderBottom: '1px solid var(--color-line)' }}>
                 Share your details and our relationship manager will contact you with special offer.
               </div>
               <AnimatePresence mode="wait">
                 {!contactSubmitted ? (
-                  <form onSubmit={handleContactSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                  <form onSubmit={(e) => handleContactSubmit(e, true)} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       <label style={{ display: 'block', fontSize: '.7rem', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--color-taupe)', fontWeight: 600 }}>Full Name*</label>
                       <input
@@ -1465,10 +1487,11 @@ export default function Home() {
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <label style={{ display: 'block', fontSize: '.7rem', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--color-taupe)', fontWeight: 600 }}>Email Address</label>
+                      <label style={{ display: 'block', fontSize: '.7rem', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--color-taupe)', fontWeight: 600 }}>Email Address*</label>
                       <input
                         type="email"
                         name="email"
+                        required
                         pattern="[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"
                         title="Please enter a valid email address (e.g. name@example.com)"
                         placeholder="you@email.com"
@@ -1502,8 +1525,13 @@ export default function Home() {
                     </div>
                     <h3 className="serif" style={{ fontFamily: '"Fraunces", serif', fontSize: '1.5rem', fontWeight: 500, color: 'var(--color-ink)' }}>Callback Requested!</h3>
                     <p style={{ fontSize: '.86rem', color: 'var(--color-ink-soft)', lineHeight: 1.6 }}>
-                      Thank you! Your details have been submitted. Our relationship manager will reach out shortly.
+                      Thank you! Your enquiry{enquireProject ? <> for <strong>{enquireProject.name}</strong></> : ''} has been submitted. Our relationship manager will reach out shortly.
                     </p>
+                    {contactReference && (
+                      <p style={{ fontSize: '.78rem', fontWeight: 600, color: 'var(--color-brass-deep)' }}>
+                        Reference: {contactReference}
+                      </p>
+                    )}
                   </motion.div>
                 )}
               </AnimatePresence>

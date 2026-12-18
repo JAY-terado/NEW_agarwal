@@ -41,7 +41,14 @@ const iconComponents: Record<string, React.ElementType> = {
 
 import { projects, findProjectBySlug } from '../data/projects';
 import { defaultProjectFaqs } from '../data/faqs';
-import { requestCallbackAxios, downloadBrochureAxios, extractErrorMessage } from '../_api/user';
+import {
+  requestCallbackAxios,
+  downloadBrochureAxios,
+  extractErrorMessage,
+  getProjectApiKey,
+  validateLeadFields,
+  extractLeadReference,
+} from '../_api/user';
 import toast from 'react-hot-toast';
 
 // Gallery Asset Imports
@@ -364,6 +371,11 @@ export default function ProjectDetails() {
   const [activeAmenityTab, setActiveAmenityTab] = useState<'Project Elevation' | 'Podium Amenities' | 'Rooftop Amenities' | 'Clubhouse Amenities'>(initialProject?.slug === 'skyrise' ? 'Clubhouse Amenities' : 'Podium Amenities');
   const [activeFaq, setActiveFaq] = useState<number | null>(null);
   const [showAllFaqs, setShowAllFaqs] = useState(false);
+  const [activeEnquiryProject, setActiveEnquiryProject] = useState<{ name: string; apiKey: string } | null>(
+    initialProject ? { name: initialProject.name, apiKey: getProjectApiKey(initialProject.slug) || initialProject.slug } : null
+  );
+  const [enquiryReference, setEnquiryReference] = useState<string | null>(null);
+  const [brochureReference, setBrochureReference] = useState<string | null>(null);
 
   useEffect(() => {
     const resolved = findProjectBySlug(slug);
@@ -372,28 +384,38 @@ export default function ProjectDetails() {
       return;
     }
     setProject(resolved);
+    setActiveEnquiryProject(
+      resolved ? { name: resolved.name, apiKey: getProjectApiKey(resolved.slug) || resolved.slug } : null
+    );
     setFormSubmitted(false);
+    setEnquiryReference(null);
     setLightbox(null);
     setShowFloater(false);
     setHasClosedFloater(false);
     setIsManualFloater(false);
     setIsBrochureDrawerOpen(false);
     setBrochureFormSubmitted(false);
+    setBrochureReference(null);
     setActiveAmenityTab(resolved?.slug === 'skyrise' ? 'Clubhouse Amenities' : 'Podium Amenities');
     window.scrollTo(0, 0);
   }, [slug, navigate]);
 
   useEffect(() => {
+    if (isBrochureDrawerOpen || lightbox !== null || formSubmitted) return;
     if (!showFloater || hasClosedFloater) {
       const delay = (!showFloater && !hasClosedFloater) ? 30000 : 60000;
       const timer = setTimeout(() => {
+        const activeTag = document.activeElement?.tagName;
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
+          return;
+        }
         setShowFloater(true);
         setHasClosedFloater(false);
         setIsManualFloater(false);
       }, delay);
       return () => clearTimeout(timer);
     }
-  }, [showFloater, hasClosedFloater]);
+  }, [showFloater, hasClosedFloater, isBrochureDrawerOpen, lightbox, formSubmitted]);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -435,15 +457,28 @@ export default function ProjectDetails() {
 
   const heroImage = projectHeroMap[project.slug];
 
-  const projectKeyMap: Record<string, string> = {
-    infinity: 'agarwalInfinity',
-    'sky-heights': 'agarwalSkyHeights',
-    skyrise: 'agarwalSkyrise',
-    horizon: 'agarwalHorizon',
-  };
-  const projectApiKey = projectKeyMap[project.slug] || project.slug;
+  const projectApiKey = getProjectApiKey(project.slug) || project.slug;
 
-  const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const openBrochureDrawer = () => {
+    setShowFloater(false);
+    setHasClosedFloater(true);
+    setIsBrochureDrawerOpen(true);
+  };
+
+  const openEnquiryFloater = (targetProject?: { name: string; apiKey: string }) => {
+    const nextProject = targetProject || { name: project.name, apiKey: projectApiKey };
+    if (activeEnquiryProject?.apiKey !== nextProject.apiKey) {
+      setFormSubmitted(false);
+      setEnquiryReference(null);
+    }
+    setActiveEnquiryProject(nextProject);
+    setIsBrochureDrawerOpen(false);
+    setShowFloater(true);
+    setHasClosedFloater(false);
+    setIsManualFloater(true);
+  };
+
+  const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>, forcePageProject = false) => {
     e.preventDefault();
     const form = e.currentTarget;
     const formData = new FormData(form);
@@ -451,15 +486,24 @@ export default function ProjectDetails() {
     const mobileNumber = (formData.get('mobile_number') as string)?.trim() || '';
     const email = (formData.get('email') as string)?.trim() || '';
 
+    const validationError = validateLeadFields({ fullName, mobileNumber, email });
+    if (validationError) {
+      toast.error(validationError);
+      return;
+    }
+
+    const targetApiKey = forcePageProject ? projectApiKey : (activeEnquiryProject?.apiKey || projectApiKey);
+
     try {
       setIsFormSubmitting(true);
       const res = await requestCallbackAxios({
         fullName,
         email,
         mobileNumber,
-        project: projectApiKey,
+        project: targetApiKey,
       });
       toast.success(res?.message || 'Callback requested successfully!');
+      setEnquiryReference(extractLeadReference(res));
       setFormSubmitted(true);
       form.reset();
     } catch (err: any) {
@@ -479,6 +523,12 @@ export default function ProjectDetails() {
     const mobileNumber = (formData.get('mobile_number') as string)?.trim() || '';
     const email = (formData.get('email') as string)?.trim() || '';
 
+    const validationError = validateLeadFields({ fullName, mobileNumber, email });
+    if (validationError) {
+      toast.error(validationError);
+      return;
+    }
+
     try {
       setIsBrochureSubmitting(true);
       const res = await downloadBrochureAxios({
@@ -488,8 +538,13 @@ export default function ProjectDetails() {
         project: projectApiKey,
       });
       toast.success(res?.message || 'Brochure request submitted successfully!');
+      setBrochureReference(extractLeadReference(res));
       setBrochureFormSubmitted(true);
       form.reset();
+      const brochurePdfUrl = res?.data?.brochureUrl || res?.brochureUrl || res?.data?.url;
+      if (typeof brochurePdfUrl === 'string' && brochurePdfUrl.trim()) {
+        window.open(brochurePdfUrl, '_blank', 'noopener,noreferrer');
+      }
     } catch (err: any) {
       console.error('Brochure request error:', err);
       const msg = extractErrorMessage(err, 'Failed to submit brochure request. Please try again.');
@@ -1287,9 +1342,10 @@ export default function ProjectDetails() {
                               onClick={(e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
-                                setShowFloater(true);
-                                setHasClosedFloater(false);
-                                setIsManualFloater(true);
+                                openEnquiryFloater({
+                                  name: projectName,
+                                  apiKey: getProjectApiKey(proj.slug) || proj.slug,
+                                });
                               }}
                             >
                               <span>Enquire Now</span>
@@ -1335,7 +1391,7 @@ export default function ProjectDetails() {
             className="fixed top-1/2 right-0 -translate-y-1/2 z-[98] flex flex-col items-end gap-2"
           >
             <button
-              onClick={() => { setShowFloater(true); setHasClosedFloater(false); setIsManualFloater(true); }}
+              onClick={() => openEnquiryFloater()}
               className="group relative bg-brass-deep text-white text-[10px] md:text-[11px] font-bold tracking-[0.2em] uppercase p-2 md:p-3 hover:pr-3 md:hover:pr-4 transition-all duration-300 flex items-center justify-center cursor-pointer shadow-[-4px_0_15px_rgba(0,0,0,0.1)] overflow-hidden"
               style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
             >
@@ -1350,7 +1406,7 @@ export default function ProjectDetails() {
               </div>
             </button>
             <button
-              onClick={() => setIsBrochureDrawerOpen(true)}
+              onClick={openBrochureDrawer}
               className="group relative bg-brass-deep text-white text-[10px] md:text-[11px] font-bold tracking-[0.2em] uppercase p-2 md:p-3 hover:pr-3 md:hover:pr-4 transition-all duration-300 flex items-center justify-center cursor-pointer shadow-[-4px_0_15px_rgba(0,0,0,0.1)] overflow-hidden"
               style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
             >
@@ -1424,16 +1480,25 @@ export default function ProjectDetails() {
                           type="tel"
                           name="mobile_number"
                           required
+                          maxLength={10}
+                          pattern="[0-9]{10}"
+                          title="Please enter a valid 10-digit mobile number"
+                          onInput={(e) => {
+                            e.currentTarget.value = e.currentTarget.value.replace(/[^0-9]/g, '').slice(0, 10);
+                          }}
                           className="border border-line rounded-r-xl px-4 py-2.5 text-sm outline-none focus:border-brass-deep transition-colors flex-1 bg-white"
                           placeholder="00000 00000"
                         />
                       </div>
                     </div>
                     <div className="flex flex-col">
-                      <label className="text-[10px] uppercase font-bold text-taupe mb-1.5 tracking-wider">Email Address</label>
+                      <label className="text-[10px] uppercase font-bold text-taupe mb-1.5 tracking-wider">Email Address*</label>
                       <input
                         type="email"
                         name="email"
+                        required
+                        pattern="[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"
+                        title="Please enter a valid email address (e.g. name@example.com)"
                         className="border border-line rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brass-deep transition-colors bg-white"
                         placeholder="you@email.com"
                       />
@@ -1461,7 +1526,12 @@ export default function ProjectDetails() {
                     </svg>
                   </div>
                   <h4 className="font-serif text-2xl text-ink mb-3">Thank You!</h4>
-                  <p className="text-ink-soft mb-8">Your brochure is sent successfully via email.</p>
+                  <p className="text-ink-soft mb-4">Your brochure for <strong>{project.name}</strong> is sent successfully via email.</p>
+                  {brochureReference && (
+                    <p className="text-xs font-semibold text-brass-deep bg-ivory px-3 py-1.5 rounded-lg border border-line mb-4">
+                      Reference: {brochureReference}
+                    </p>
+                  )}
 
                 </div>
               )}
@@ -1472,7 +1542,7 @@ export default function ProjectDetails() {
 
       {/* Floating Callback Form Widget */}
       <AnimatePresence>
-        {showFloater && !hasClosedFloater && !isContactVisible && (
+        {showFloater && !hasClosedFloater && !isContactVisible && !isBrochureDrawerOpen && (
           <>
             {/* Backdrop */}
             <motion.div
@@ -1498,13 +1568,18 @@ export default function ProjectDetails() {
               </button>
               {!formSubmitted ? (
                 <>
-                  <div className="ft serif" style={{ fontFamily: '"Fraunces", serif', fontSize: '1.6rem', fontWeight: 400, color: 'var(--color-ink)', paddingBottom: '12px', lineHeight: 1.4 }}>
+                  <div className="ft serif" style={{ fontFamily: '"Fraunces", serif', fontSize: '1.6rem', fontWeight: 400, color: 'var(--color-ink)', paddingBottom: '4px', lineHeight: 1.4 }}>
                     Request an <span className="text-brass">Immediate Callback</span> for Exclusive Offers.
                   </div>
+                  {activeEnquiryProject && (
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-brass-deep mb-2">
+                      Project: {activeEnquiryProject.name}
+                    </div>
+                  )}
                   <div className="fsub" style={{ fontSize: '.86rem', color: 'var(--color-ink-soft)', paddingBottom: '20px', marginBottom: '24px', fontWeight: 300, borderBottom: '1px solid var(--color-line)' }}>
                     Share your details and our relationship manager will contact you with special offer.
                   </div>
-                  <form className="flex flex-col gap-4" onSubmit={handleFormSubmit}>
+                  <form className="flex flex-col gap-4" onSubmit={(e) => handleFormSubmit(e, false)}>
                     <div className="flex flex-col">
                       <label className="text-[10px] uppercase font-bold text-taupe mb-1.5 tracking-wider">Full Name*</label>
                       <input type="text" name="name" placeholder="Full Name" className="border border-line rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brass-deep transition-colors bg-white" required />
@@ -1513,12 +1588,32 @@ export default function ProjectDetails() {
                       <label className="text-[10px] uppercase font-bold text-taupe mb-1.5 tracking-wider">Mobile Number*</label>
                       <div className="flex">
                         <div className="bg-paper border border-line border-r-0 rounded-l-xl px-4 flex items-center justify-center font-bold text-sm text-ink">+91</div>
-                        <input type="text" name="mobile_number" placeholder="00000 00000" className="border border-line rounded-r-xl px-4 py-2.5 text-sm outline-none focus:border-brass-deep transition-colors flex-1 bg-white" required />
+                        <input
+                          type="tel"
+                          name="mobile_number"
+                          placeholder="00000 00000"
+                          maxLength={10}
+                          pattern="[0-9]{10}"
+                          title="Please enter a valid 10-digit mobile number"
+                          onInput={(e) => {
+                            e.currentTarget.value = e.currentTarget.value.replace(/[^0-9]/g, '').slice(0, 10);
+                          }}
+                          className="border border-line rounded-r-xl px-4 py-2.5 text-sm outline-none focus:border-brass-deep transition-colors flex-1 bg-white"
+                          required
+                        />
                       </div>
                     </div>
                     <div className="flex flex-col">
-                      <label className="text-[10px] uppercase font-bold text-taupe mb-1.5 tracking-wider">Email Address</label>
-                      <input type="email" name="email" placeholder="you@email.com" className="border border-line rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brass-deep transition-colors bg-white" />
+                      <label className="text-[10px] uppercase font-bold text-taupe mb-1.5 tracking-wider">Email Address*</label>
+                      <input
+                        type="email"
+                        name="email"
+                        required
+                        pattern="[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"
+                        title="Please enter a valid email address (e.g. name@example.com)"
+                        placeholder="you@email.com"
+                        className="border border-line rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brass-deep transition-colors bg-white"
+                      />
                     </div>
                     <button
                       type="submit"
@@ -1542,7 +1637,14 @@ export default function ProjectDetails() {
                     </svg>
                   </div>
                   <h4 className="font-serif text-2xl text-ink mb-3">Callback Requested!</h4>
-                  <p className="text-ink-soft mb-8">Thank you! Your details have been submitted. Our relationship manager will reach out shortly.</p>
+                  <p className="text-ink-soft mb-4">
+                    Thank you! Your enquiry for <strong>{activeEnquiryProject?.name || project.name}</strong> has been submitted. Our relationship manager will reach out shortly.
+                  </p>
+                  {enquiryReference && (
+                    <p className="text-xs font-semibold text-brass-deep bg-ivory px-3 py-1.5 rounded-lg border border-line mb-6">
+                      Reference: {enquiryReference}
+                    </p>
+                  )}
                   <button
                     onClick={() => setHasClosedFloater(true)}
                     className="bg-brass-deep text-white font-bold tracking-widest uppercase text-sm py-3 px-8 rounded-full hover:bg-[#b59254] transition-colors shadow-lg hover:shadow-xl"
@@ -1588,7 +1690,7 @@ export default function ProjectDetails() {
           <div className="bg-ivory border border-line-light rounded-3xl p-8 shadow-xl self-start">
             <AnimatePresence mode="wait">
               {!formSubmitted ? (
-                <form onSubmit={handleFormSubmit} className="flex flex-col gap-5">
+                <form onSubmit={(e) => handleFormSubmit(e, true)} className="flex flex-col gap-5">
                   <div className="flex flex-col">
                     <div className="ft serif" style={{ fontFamily: '"Fraunces", serif', fontSize: '1.6rem', fontWeight: 400, color: 'var(--color-ink)', paddingBottom: '4px', lineHeight: 1.4 }}>
                       Request an <span className="text-brass">Immediate Callback</span> for Exclusive Offers.
@@ -1630,10 +1732,11 @@ export default function ProjectDetails() {
                   </div>
 
                   <div className="flex flex-col gap-2">
-                    <label className="block text-xs tracking-widest uppercase text-taupe font-bold">Email Address</label>
+                    <label className="block text-xs tracking-widest uppercase text-taupe font-bold">Email Address*</label>
                     <input
                       type="email"
                       name="email"
+                      required
                       pattern="[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"
                       title="Please enter a valid email address (e.g. name@example.com)"
                       placeholder="you@email.com"
@@ -1666,8 +1769,13 @@ export default function ProjectDetails() {
                   </div>
                   <h3 className="serif text-3xl font-medium text-ink">Callback Requested!</h3>
                   <p className="text-base text-ink-soft leading-relaxed">
-                    Thank you! Your details have been submitted. Our relationship manager will reach out shortly.
+                    Thank you! Your enquiry for <strong>{project.name}</strong> has been submitted. Our relationship manager will reach out shortly.
                   </p>
+                  {enquiryReference && (
+                    <p className="text-xs font-semibold text-brass-deep bg-paper px-3 py-1.5 rounded-lg border border-line">
+                      Reference: {enquiryReference}
+                    </p>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>
